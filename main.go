@@ -1,52 +1,86 @@
 package main
 
-import(
+import (
+	"encoding/json"
 	"fmt"
 	"log"
-	"encoding/json"
 	"math/rand"
 	"net/http"
 	"strconv"
+
 	"github.com/gorilla/mux"
 )
 
-type Movie struct{
-	ID string `json:"id"`
-	Isbn string `json:isbn`
-	Title string `json:"title"`
+type Movie struct {
+	ID       string    `json:"id"`
+	Isbn     string    `json:isbn`
+	Title    string    `json:"title"`
 	Director *Director `json:"director"`
 }
 
-type Director struct{
+type Director struct {
 	Firstname string `json: "firstname"`
-	Lastname string `json: "lastname"`
+	Lastname  string `json: "lastname"`
 }
 
 var movies []Movie
 
-func getMovies (w http.ResponseWriter, r *http.Request){
+func getMovies(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(movies)
 }
 
-func deleteMovie(w http.ResponseWriter, r *http.Request){
+func deleteMovie(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
-	params:= mux.Vars(r)
-	for index, item:= range movies{
-		if item.ID == params["id"]{
+	params := mux.Vars(r)
+	for index, item := range movies {
+		if item.ID == params["id"] {
 			movies = append(movies[:index], movies[index+1:]...)
 			break
 		}
 	}
-
+	json.NewEncoder(w).Encode(movies)
 }
 
+func getMovie(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	params := mux.Vars(r)
+	for _, movie := range movies {
+		if movie.ID == params["id"] {
+			json.NewEncoder(w).Encode(movie)
+			return
+		}
+	}
+}
 
-func main(){
-	r:=mux.NewRouter()
+func createMovie(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	var movie Movie
+	_ = json.NewDecoder(r.Body).Decode(&movie)
+	movie.ID = strconv.Itoa(rand.Intn(1000000))
+	movies = append(movies, movie)
+}
 
-	movies=append(movies, Movie{ID: "1", Isbn: "418227", Title:"Move one", Director: &Director{Firstname: "John", Lastname: "Smith"}})
-	movies=append(movies, Movie{ID: "2", Isbn: "418228", Title:"Move two", Director: &Director{Firstname: "Aaina", Lastname: "Lohia"}})
+func updateMovie(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	params := mux.Vars(r)
+	for index, movie := range movies {
+		if movie.ID == params["id"] {
+			var input Movie
+			json.NewDecoder(r.Body).Decode(&input)
+			movies[index].Isbn = input.Isbn
+			movies[index].Title = input.Title
+			movies[index].Director.Firstname = input.Director.Firstname
+			movies[index].Director.Lastname = input.Director.Lastname
+		}
+	}
+}
+
+func main() {
+	r := mux.NewRouter()
+
+	movies = append(movies, Movie{ID: "1", Isbn: "418227", Title: "Move one", Director: &Director{Firstname: "John", Lastname: "Smith"}})
+	movies = append(movies, Movie{ID: "2", Isbn: "418228", Title: "Move two", Director: &Director{Firstname: "Aaina", Lastname: "Lohia"}})
 
 	r.HandleFunc("/movies", getMovies).Methods("GET")
 	r.HandleFunc("/movies/{id}", getMovie).Methods("GET")
@@ -55,6 +89,5 @@ func main(){
 	r.HandleFunc("/movies/{id}", deleteMovie).Methods("DELETE")
 
 	fmt.Printf("Starting server at port 8000....")
-	log.Fatal(http.ListenAndServe(":8000",r))
+	log.Fatal(http.ListenAndServe(":8000", r))
 }
-
